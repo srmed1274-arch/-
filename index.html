@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تطبيق إِيَاب - النسخة النهائية 2026</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --primary: #1B4D3E; --gold: #D4AF37; --bg: #F4F7F6; }
+        body { font-family: 'Cairo', sans-serif; background: var(--bg); margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+        header { background: var(--primary); color: white; padding: 15px; text-align: center; border-radius: 0 0 25px 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .main-content { flex: 1; padding: 15px; overflow-y: auto; padding-bottom: 110px; }
+        .section { display: none; animation: fadeIn 0.4s ease; }
+        .section.active { display: block; }
+        .card { background: white; border-radius: 20px; padding: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        
+        /* الأذان والقائمة */
+        .time-row { display: flex; justify-content: space-between; padding: 12px; border-bottom: 1px solid #eee; }
+        .search-bar { display: flex; background: #eee; border-radius: 12px; overflow: hidden; margin: 10px 0; }
+        .search-bar input, .quran-select { flex: 1; border: none; padding: 12px; background: transparent; outline: none; font-family: 'Cairo'; }
+        .confirm-btn { background: var(--gold); color: white; border: none; padding: 0 20px; cursor: pointer; font-weight: bold; }
+
+        /* القرآن والسور */
+        .surah-container { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .surah-item { background: #f9f9f9; padding: 15px; border-radius: 10px; text-align: center; font-weight: bold; cursor: pointer; border: 1px solid #eee; }
+        .ayah-box { background: #fff; padding: 15px; border-bottom: 1px solid #eee; line-height: 1.8; cursor: pointer; transition: 0.2s; }
+        .ayah-box:hover { background: #f0f7f3; }
+
+        /* المناسبات والأذكار */
+        .special-box { background: var(--primary); color: white; padding: 15px; border-radius: 15px; border-right: 5px solid var(--gold); line-height: 1.6; }
+        .azkar-box { background: #fdfdfd; border: 1px solid #e0e0e0; padding: 15px; border-radius: 12px; margin-top: 10px; max-height: 250px; overflow-y: auto; }
+
+        /* المسبحة */
+        .tasbih-circle { width: 150px; height: 150px; border: 6px solid var(--gold); border-radius: 50%; margin: 20px auto; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; background: white; transition: 0.1s; }
+        .tasbih-circle:active { transform: scale(0.9); }
+
+        /* التنقل السفلي */
+        .nav-bar { position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%); width: 90%; background: var(--primary); border-radius: 40px; display: flex; justify-content: space-around; padding: 12px 0; z-index: 1000; box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+        .nav-item { color: rgba(255,255,255,0.4); text-align: center; cursor: pointer; font-size: 0.8rem; }
+        .nav-item.active { color: var(--gold); }
+        .nav-item i { display: block; font-size: 1.4rem; margin-bottom: 2px; }
+
+        #tafseerPopup { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 2000; align-items: center; justify-content: center; padding: 20px; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1 style="margin:0;">إِيَاب</h1>
+    <small id="locStatus">حدد مدينتك للمواقيت</small>
+</header>
+
+<main class="main-content">
+    <div id="section1" class="section active">
+        <div class="card">
+            <h3><i class="fa-solid fa-mosque"></i> مواقيت الصلاة</h3>
+            <div class="search-bar">
+                <input type="text" id="cityInput" placeholder="اكتب مدينتك (مثلاً: بغداد)...">
+                <button class="confirm-btn" onclick="fetchTimes()">تأكيد</button>
+            </div>
+            <div id="prayerResults">
+                <div class="time-row"><span>الفجر</span> <b id="Fajr">--:--</b></div>
+                <div class="time-row"><span>الظهر</span> <b id="Dhuhr">--:--</b></div>
+                <div class="time-row"><span>العصر</span> <b id="Asr">--:--</b></div>
+                <div class="time-row"><span>المغرب</span> <b id="Maghrib">--:--</b></div>
+                <div class="time-row"><span>العشاء</span> <b id="Isha">--:--</b></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="section2" class="section">
+        <div class="card">
+            <select id="readerSelect" class="quran-select" style="border:1px solid #ddd; margin-bottom:10px;" onchange="handleReaderChange()">
+                <option value="https://server7.mp3quran.net/basit/arabic_moallim/">عبد الباسط (المعلم)</option>
+                <option value="https://server10.mp3quran.net/minsh/arabic_moallim/">المنشاوي (المعلم)</option>
+                <option value="https://server8.mp3quran.net/afs/">مشاري العفاسي</option>
+                <option value="https://server12.mp3quran.net/maher/">ماهر المعيقلي</option>
+                <option value="https://server11.mp3quran.net/sds/">السديس</option>
+                <option value="https://server13.mp3quran.net/husr/arabic_moallim/">الحصري (المعلم)</option>
+                <option value="https://server7.mp3quran.net/shur/">سعود الشريم</option>
+            </select>
+            <button id="backBtn" onclick="showSurahList()" style="display:none; width:100%; background:var(--gold); color:white; border:none; padding:10px; border-radius:10px; margin-bottom:15px; cursor:pointer;">العودة للقائمة</button>
+            <div id="quranContent" class="surah-container"></div>
+        </div>
+    </div>
+
+    <div id="section3" class="section">
+        <div class="card">
+            <h3 style="text-align:center;">المناسبات القادمة</h3>
+            <div id="eventsContainer"></div>
+            <div id="specialNotice" style="margin-top:15px;"></div>
+        </div>
+    </div>
+
+    <div id="section4" class="section">
+        <div class="card" style="text-align:center; background:var(--primary); color:white;">
+            <small>مجموع تسبيحات الأسبوع</small>
+            <h2 id="weeklyTotal" style="margin:5px 0;">0</h2>
+        </div>
+        <div class="card" style="text-align:center;">
+            <div class="tasbih-circle" onclick="incrementTasbih()">
+                <span id="tasbihLabel" style="font-weight:bold; color:var(--primary);">سبحان الله</span>
+                <span id="tasbihCount" style="font-size:2.2rem; color:var(--gold); font-weight:bold;">0</span>
+            </div>
+            <button onclick="resetTasbih()" style="background:none; border:none; color:#999; text-decoration:underline; cursor:pointer;">تصفير العداد</button>
+        </div>
+        <div class="card">
+            <h4 id="azkarTitle" style="color:var(--primary); border-bottom:2px solid var(--gold); display:inline-block; margin-bottom:10px;">أذكار اليوم</h4>
+            <div id="azkarList" class="azkar-box"></div>
+        </div>
+    </div>
+</main>
+
+<nav class="nav-bar">
+    <div class="nav-item active" onclick="showTab('section1', this)"><i class="fa-solid fa-clock"></i><span>الأذان</span></div>
+    <div class="nav-item" onclick="showTab('section2', this)"><i class="fa-solid fa-book-open"></i><span>القرآن</span></div>
+    <div class="nav-item" onclick="showTab('section3', this)"><i class="fa-solid fa-calendar-check"></i><span>المناسبات</span></div>
+    <div class="nav-item" onclick="showTab('section4', this)"><i class="fa-solid fa-bead-tree"></i><span>الأذكار</span></div>
+</nav>
+
+<div id="tafseerPopup">
+    <div style="background:white; width:100%; max-width:400px; padding:25px; border-radius:20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+        <h4 id="ayaTitle" style="color:var(--primary); margin-top:0;"></h4>
+        <p id="tafseerText" style="line-height:1.6; color:#444;"></p>
+        <button onclick="document.getElementById('tafseerPopup').style.display='none'" style="width:100%; background:var(--primary); color:white; border:none; padding:12px; border-radius:10px; font-weight:bold; cursor:pointer;">فهمت</button>
+    </div>
+</div>
+
+<audio id="adhanAudio" src="https://download.tvquran.com/download/Seasons/Adhan/01.mp3"></audio>
+
+<script>
+    let quranAudio = new Audio();
+    let currentSurahId = null;
+    let tCount = 0;
+    let prayerTimes = {};
+
+    const surahs = ["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البيّنة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
+    
+    const azkar = {
+        morning: ["أصبحنا وأصبح الملك لله والحمد لله", "يا حي يا قيوم برحمتك أستغيث", "آية الكرسي", "سورة الإخلاص والمعوذات (3مرات)"],
+        evening: ["أمسينـا وأمسى الملك لله والحمد لله", "اللهم بك أمسينا وبك أصبحنا", "آية الكرسي", "رضيت بالله رباً وبالإسلام ديناً"]
+    };
+
+    function showTab(id, el) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        el.classList.add('active');
+        if(id === 'section3') updateEvents();
+        if(id === 'section4') loadDailyAzkar();
+    }
+
+    // --- الأذان الذكي ---
+    async function fetchTimes() {
+        const city = document.getElementById('cityInput').value || localStorage.getItem('city');
+        if(!city) return;
+        try {
+            const res = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${city}&country=&method=4`);
+            const d = await res.json();
+            prayerTimes = d.data.timings;
+            ['Fajr','Dhuhr','Asr','Maghrib','Isha'].forEach(p => document.getElementById(p).innerText = prayerTimes[p]);
+            localStorage.setItem('city', city);
+            document.getElementById('locStatus').innerText = "المواقيت في: " + city;
+        } catch(e) { alert("خطأ في جلب المواقيت!"); }
+    }
+
+    setInterval(() => {
+        const now = new Date();
+        const cur = now.getHours().toString().padStart(2,'0')+":"+now.getMinutes().toString().padStart(2,'0');
+        if(Object.values(prayerTimes).includes(cur)) {
+            document.getElementById('adhanAudio').play();
+            alert("حان وقت الأذان | تأكيد");
+        }
+        if(cur === "23:00") {
+            new Notification("تذكير إِيَاب", {body: "حان وقت أذكار المساء والوتر"});
+        }
+    }, 60000);
+
+    // --- القرآن (7 شيوخ + عودة + تفسير) ---
+    function showSurahList() {
+        quranAudio.pause(); currentSurahId = null;
+        document.getElementById('backBtn').style.display='none';
+        const cont = document.getElementById('quranContent');
+        cont.style.gridTemplateColumns='1fr 1fr';
+        cont.innerHTML='';
+        surahs.forEach((s,i) => {
+            let d = document.createElement('div'); d.className='surah-item'; d.innerText=s;
+            d.onclick=()=>loadSurah(i+1,s); cont.appendChild(d);
+        });
+    }
+
+    function handleReaderChange() { if(currentSurahId) playVoice(); }
+
+    function playVoice() {
+        quranAudio.pause();
+        let url = document.getElementById('readerSelect').value + currentSurahId.toString().padStart(3,'0') + ".mp3";
+        quranAudio.src = url; quranAudio.play();
+    }
+
+    async function loadSurah(id, name) {
+        currentSurahId = id; document.getElementById('backBtn').style.display='block';
+        playVoice();
+        const cont = document.getElementById('quranContent');
+        cont.style.gridTemplateColumns='1fr'; cont.innerHTML='جاري التحميل...';
+        const res = await fetch(`https://api.alquran.cloud/v1/surah/${id}`);
+        const d = await res.json();
+        cont.innerHTML = `<h2 style="text-align:center">سورة ${name}</h2>`;
+        d.data.ayahs.forEach(a => {
+            let ad = document.createElement('div'); ad.className='ayah-box';
+            ad.innerText = a.text + ` (${a.numberInSurah})`;
+            ad.onclick = () => showTafseer(id, a.numberInSurah);
+            cont.appendChild(ad);
+        });
+    }
+
+    async function showTafseer(sId, aId) {
+        document.getElementById('tafseerPopup').style.display='flex';
+        const res = await fetch(`https://api.alquran.cloud/v1/ayah/${sId}:${aId}/ar.jalalayn`);
+        const d = await res.json();
+        document.getElementById('ayaTitle').innerText = "تفسير آية " + aId;
+        document.getElementById('tafseerText').innerText = d.data.text;
+    }
+
+    // --- المناسبات (تراويح وعيد) لعام 2026 ---
+    function updateEvents() {
+        const cont = document.getElementById('eventsContainer');
+        const spec = document.getElementById('specialNotice');
+        const now = new Date();
+        const evs = [{ n: "رمضان المبارك", d: "2026-02-18" }, { n: "عيد الفطر المبارك", d: "2026-03-20" }];
+        cont.innerHTML = ''; spec.innerHTML = '';
+        
+        evs.forEach(ev => {
+            const diff = Math.ceil((new Date(ev.d) - now) / 86400000);
+            if(diff <= 60 && diff > 2) {
+                cont.innerHTML += `<div class="time-row"><span>${ev.n}</span><b>باقي ${diff} يوم</b></div>`;
+            } else if (diff <= 2 && diff >= -1) {
+                if(ev.n.includes("رمضان")) spec.innerHTML = `<div class="special-box">🌙 مبارك عليكم الشهر! <br> <b>صلاة التراويح:</b> تُصلى ركعتين ركعتين بعد العشاء.</div>`;
+                else spec.innerHTML = `<div class="special-box">🎊 عيدكم مبارك! <br> <b>صلاة العيد:</b> ركعتان، الأولى 7 تكبيرات والثانية 5 تكبيرات.</div>`;
+            }
+        });
+    }
+
+    // --- التسبيح والأذكار ---
+    function incrementTasbih() {
+        tCount++; document.getElementById('tasbihCount').innerText = tCount;
+        let w = parseInt(localStorage.getItem('wT') || 0); localStorage.setItem('wT', w+1);
+        document.getElementById('weeklyTotal').innerText = w+1;
+        const p = ["سبحان الله", "الحمد لله", "لا إله إلا الله", "الله أكبر"];
+        if(tCount % 20 === 0) document.getElementById('tasbihLabel').innerText = p[(tCount/20)%4];
+    }
+    function resetTasbih() { tCount=0; document.getElementById('tasbihCount').innerText="0"; }
+    
+    function loadDailyAzkar() {
+        const isMorning = new Date().getHours() < 12;
+        document.getElementById('azkarTitle').innerText = isMorning ? "أذكار الصباح" : "أذكار المساء";
+        const list = isMorning ? azkar.morning : azkar.evening;
+        document.getElementById('azkarList').innerHTML = list.map(z => `<p>• ${z}</p>`).join('');
+    }
+
+    window.onload = () => {
+        showSurahList();
+        updateEvents();
+        if(localStorage.getItem('city')) fetchTimes();
+        if(Notification.permission !== "granted") Notification.requestPermission();
+    };
+</script>
+</body>
+      </html>
+
